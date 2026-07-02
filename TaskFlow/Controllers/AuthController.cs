@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
@@ -7,7 +9,6 @@ using System.Text;
 using TaskFlow.API.Data;
 using TaskFlow.API.DTOs;
 using TaskFlow.API.Models;
-using Microsoft.AspNetCore.Identity;
 
 namespace TaskFlow.API.Controllers
 {
@@ -36,7 +37,7 @@ namespace TaskFlow.API.Controllers
             var user = new User
             {
                 Username = dto.Username,
-                Role = string.IsNullOrEmpty(dto.Role) ? "User" : dto.Role
+                Role = "User" // ✅ FORCE ROLE
             };
 
             user.PasswordHash = _passwordHasher.HashPassword(user, dto.Password);
@@ -47,6 +48,26 @@ namespace TaskFlow.API.Controllers
             return Ok("User registered successfully");
         }
 
+        [Authorize(Roles = "Admin")]
+        [HttpPost("create-developer")]
+        public async Task<IActionResult> CreateDeveloper(RegisterDto dto)
+        {
+            if (await _context.Users.AnyAsync(u => u.Username == dto.Username))
+                return BadRequest("User already exists");
+
+            var user = new User
+            {
+                Username = dto.Username,
+                Role = "Developer"
+            };
+
+            user.PasswordHash = _passwordHasher.HashPassword(user, dto.Password);
+
+            _context.Users.Add(user);
+            await _context.SaveChangesAsync();
+
+            return Ok("Developer created successfully");
+        }
         // LOGIN
         [HttpPost("login")]
         public async Task<IActionResult> Login(LoginDto dto)
